@@ -7,13 +7,15 @@
     "start": "node src/server.js",
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage",
-    "lint": "eslint src tests",
+    "lint": "eslint src tests scripts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev --name initial",
     "db:seed": "node prisma/seed.js",
     "test:unit": "jest --selectProjects unit",
     "test:api": "jest --selectProjects api --runInBand",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "perf": "node scripts/desempenho.js",
+    "dados:desempenho": "node scripts/gerarDadosDesempenho.js"
   },
   "dependencies": {
     "@prisma/client": "^6.1.0",
@@ -34,5 +36,8 @@
   },
   "prisma": {
     "seed": "node prisma/seed.js"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

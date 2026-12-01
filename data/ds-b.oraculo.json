@@ -1,0 +1,50 @@
+{
+  "descricao": "Valores esperados para o DS-B (P1 v1.2 §16.1: DS-A + Ortopedia e Dermatologia em UBS Centro e UBS Norte). Calculados à mão a partir de data/ds-b.csv; usados no CT14 e nos testes de filtro do P4.",
+  "dataReferencia": "2026-10-31",
+  "tolerancia": 0.1,
+  "registros": 29,
+  "avisos": 1,
+  "avisoEsperado": "000404: Ortopedia, UBS Norte, quarta 2027-01-06 às 19:00 — fora de PRF-021 (13:00–18:00); horário não comprovado",
+  "porChave": [
+    { "especialidade": "Cardiologia", "unidade": "UBS Centro", "competencia": "2026-10", "filaAtiva": 2, "esperaReferencia": 20.0, "esperaHistorica": 31.3, "absenteismo": 25.0, "capacidade": 40 },
+    { "especialidade": "Cardiologia", "unidade": "UBS Norte", "competencia": "2026-10", "filaAtiva": 1, "esperaReferencia": 31.0, "esperaHistorica": 28.0, "absenteismo": 50.0, "capacidade": 30 },
+    { "especialidade": "Ortopedia", "unidade": "UBS Centro", "competencia": "2026-10", "filaAtiva": 3, "esperaReferencia": 37.3, "esperaHistorica": 47.0, "absenteismo": 33.3, "capacidade": 25 },
+    { "especialidade": "Ortopedia", "unidade": "UBS Norte", "competencia": "2026-10", "filaAtiva": 2, "esperaReferencia": 22.5, "esperaHistorica": 28.0, "absenteismo": 0.0, "capacidade": 20 },
+    { "especialidade": "Dermatologia", "unidade": "UBS Norte", "competencia": "2026-10", "filaAtiva": 1, "esperaReferencia": 10.0, "esperaHistorica": 15.0, "absenteismo": 66.7, "capacidade": 15 },
+    { "especialidade": "Dermatologia", "unidade": "UBS Centro", "competencia": "2026-09", "filaAtiva": 1, "esperaReferencia": 60.0, "esperaHistorica": 32.0, "absenteismo": 0.0, "capacidade": 10 }
+  ],
+  "totais": { "filaAtiva": 10, "esperaReferencia": 29.8, "esperaHistorica": 32.3, "absenteismo": 33.3, "capacidade": 140 },
+  "porEspecialidade": [
+    { "especialidade": "Dermatologia", "filaAtiva": 2, "esperaReferencia": 35.0, "esperaHistorica": 26.3, "absenteismo": 40.0, "capacidade": 25 },
+    { "especialidade": "Ortopedia", "filaAtiva": 5, "esperaReferencia": 31.4, "esperaHistorica": 40.7, "absenteismo": 25.0, "capacidade": 45 },
+    { "especialidade": "Cardiologia", "filaAtiva": 3, "esperaReferencia": 23.7, "esperaHistorica": 30.5, "absenteismo": 33.3, "capacidade": 70 }
+  ],
+  "ct14UnidadeUbsNorte": { "filaAtiva": 4, "esperaReferencia": 21.5, "esperaHistorica": 23.7, "absenteismo": 50.0, "capacidade": 65 },
+  "competencia202610": {
+    "gargalo": "Ortopedia",
+    "porEspecialidade": [
+      { "especialidade": "Ortopedia", "filaAtiva": 5, "esperaReferencia": 31.4 },
+      { "especialidade": "Cardiologia", "filaAtiva": 3, "esperaReferencia": 23.7 },
+      { "especialidade": "Dermatologia", "filaAtiva": 1, "esperaReferencia": 10.0 }
+    ]
+  },
+  "profissionalPRF021": { "filaAtiva": 0, "esperaReferencia": null, "esperaHistorica": 40.7, "absenteismo": 25.0, "capacidade": 45 },
+  "encaixes": [
+    { "vagaId": "000107", "especialidade": "Cardiologia", "registroId": "000201" },
+    { "vagaId": "000307", "especialidade": "Ortopedia", "registroId": "000301" },
+    { "vagaId": "000505", "especialidade": "Dermatologia", "registroId": "000603" }
+  ],
+  "memoriaDeCalculo": {
+    "Cardiologia/UBS Norte": "fila 000201 = 31 dias (30/09 → 31/10); histórica 000202 = 28 (10/09 → 08/10); absenteísmo 1 ÷ (1 + 1) = 50%; capacidade 30",
+    "Ortopedia/UBS Centro": "fila (61 + 31 + 20) ÷ 3 = 37,33; histórica (46 + 48) ÷ 2 = 47,0; absenteísmo 1 ÷ 3 = 33,3%; capacidade 25",
+    "Ortopedia/UBS Norte": "fila (30 + 15) ÷ 2 = 22,5; histórica 000403 = 28; absenteísmo 0 ÷ 1 = 0%; capacidade 20",
+    "Dermatologia/UBS Norte": "fila 000501 = 10; histórica 000502 = 15; absenteísmo 2 ÷ 3 = 66,7%; capacidade 15",
+    "Dermatologia/UBS Centro (2026-09)": "fila 000603 = 60 (01/09 → 31/10); histórica (32 + 32) ÷ 2 = 32,0; absenteísmo 0 ÷ 2 = 0%; capacidade 10",
+    "totais": "fila 10; espera (40 + 31 + 112 + 45 + 10 + 60) ÷ 10 = 29,8; histórica (34+30+30+28+46+48+28+15+32+32) ÷ 10 = 323 ÷ 10 = 32,3; absenteísmo 5 faltas ÷ 15 = 33,3%; capacidade 40+30+25+20+15+10 = 140",
+    "porEspecialidade": "Dermatologia (10 + 60) ÷ 2 = 35,0 (gargalo sem filtro); Ortopedia (112 + 45) ÷ 5 = 31,4; Cardiologia (40 + 31) ÷ 3 = 23,7",
+    "CT14 (unidade = UBS Norte)": "fila 1 + 2 + 1 = 4; espera (31 + 45 + 10) ÷ 4 = 21,5; histórica (28 + 28 + 15) ÷ 3 = 23,7; absenteísmo (1 + 0 + 2) ÷ (3 + 3) = 50%; capacidade 30 + 20 + 15 = 65",
+    "competência 2026-10": "sem a linha de Dermatologia 2026-09, Dermatologia cai para 10,0 e o gargalo passa a ser Ortopedia (31,4)",
+    "profissional PRF-021": "só agendamentos de PRF-021 (000304–000307, 000403, 000404): fila 0 (aguardando não têm profissional) → espera não calculável; histórica (46 + 48 + 28) ÷ 3 = 40,7; absenteísmo 1 ÷ 4 = 25%; capacidade 25 + 20 = 45",
+    "encaixes": "elegíveis em 31/10: 000107 (10/11, PRF-017, terça 14:00), 000307 (04/01/2027, PRF-021, segunda 11:00), 000505 (08/01/2027, PRF-033, sexta 07:30); 000404 fica fora (19:00 fora da faixa). Candidata mais antiga da mesma especialidade, em qualquer unidade: Cardiologia 000201 (30/09), Ortopedia 000301 (31/08), Dermatologia 000603 (01/09)"
+  }
+}

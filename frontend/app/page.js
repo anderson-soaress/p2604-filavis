@@ -1,111 +1,116 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { requisicao, enviarJSON } from "./lib/api";
+import Dashboard from "./components/Dashboard";
+import Importacao from "./components/Importacao";
+import Encaixes from "./components/Encaixes";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const ROTULO_PERFIL = { GESTOR: "Gestor", REGULACAO: "Equipe de regulação" };
 
-export default function Home() {
-  const [usuario, setUsuario] = useState(null);
-  const [email, setEmail] = useState("regulacao@filavis.local");
-  const [senha, setSenha] = useState("Regula123!");
-  const [mensagem, setMensagem] = useState("");
-  const [indicadores, setIndicadores] = useState([]);
-  const [arquivo, setArquivo] = useState(null);
+// RF011: o menu mostra só as funções do perfil. O controle real está na API (401/403);
+// esconder o menu é só conveniência (CQ-06).
+const ABAS = [
+  { id: "dashboard", nome: "Dashboard", perfis: ["GESTOR", "REGULACAO"] },
+  { id: "importar", nome: "Importar CSV", perfis: ["REGULACAO"] },
+  { id: "encaixes", nome: "Encaixes", perfis: ["REGULACAO"] }
+];
 
-  async function requisicao(path, options = {}) {
-    const resposta = await fetch(`${API}${path}`, { credentials: "include", ...options });
-    const dados = resposta.status === 204 ? null : await resposta.json();
-    if (!resposta.ok) throw new Error(dados?.erro || dados?.mensagem || "Não foi possível concluir a operação.");
-    return dados;
-  }
-
-  async function carregarDashboard() {
-    try {
-      const dados = await requisicao("/api/dashboard");
-      setIndicadores(dados.indicadores || []);
-    } catch (erro) {
-      setMensagem(erro.message);
-    }
-  }
-
-  useEffect(() => {
-    requisicao("/api/auth/me").then(dados => {
-      setUsuario(dados.usuario);
-      carregarDashboard();
-    }).catch(() => {});
-  }, []);
+function Login({ aoEntrar, aviso }) {
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
   async function entrar(evento) {
     evento.preventDefault();
+    setEnviando(true);
+    setErro("");
     try {
-      const dados = await requisicao("/api/auth/login", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, senha })
-      });
-      setUsuario(dados.usuario);
-      setMensagem("Login realizado.");
-      await carregarDashboard();
-    } catch (erro) { setMensagem(erro.message); }
+      const dados = await enviarJSON("/api/auth/login", { email, senha });
+      aoEntrar(dados.usuario);
+    } catch (e) {
+      setErro(e.message); // mensagem genérica (CT21)
+    } finally {
+      setEnviando(false);
+    }
   }
 
-  async function importar(evento) {
-    evento.preventDefault();
-    if (!arquivo) return setMensagem("Selecione um CSV.");
-    const form = new FormData();
-    form.append("arquivo", arquivo);
-    try {
-      const dados = await requisicao("/api/importacoes", { method: "POST", body: form });
-      setMensagem(`${dados.mensagem} ${dados.quantidade} registros importados.`);
-      await carregarDashboard();
-    } catch (erro) { setMensagem(erro.message); }
-  }
-
-  async function sair() {
-    await requisicao("/api/auth/logout", { method: "POST" });
-    setUsuario(null);
-    setIndicadores([]);
-  }
-
-  if (!usuario) return (
-    <main>
+  return (
+    <main className="login">
       <section className="card">
         <h1>FilaVis</h1>
-        <p className="muted">Acesso ao painel de regulação e indicadores</p>
-        <form onSubmit={entrar}>
-          <input aria-label="Email" value={email} onChange={e => setEmail(e.target.value)} />
-          <input aria-label="Senha" type="password" value={senha} onChange={e => setSenha(e.target.value)} />
-          <button type="submit">Entrar</button>
+        <p className="muted">Indicadores de filas de consultas e exames especializados</p>
+        {aviso && <p className="aviso-acao">{aviso}</p>}
+        <form onSubmit={entrar} className="form-login">
+          <label className="campo"><span>E-mail</span><input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+          <label className="campo"><span>Senha</span><input type="password" autoComplete="current-password" value={senha} onChange={e => setSenha(e.target.value)} required /></label>
+          <button type="submit" disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
         </form>
-        <p className="muted">Contas sintéticas de demonstração estão descritas no README.</p>
-        {mensagem && <p className="error">{mensagem}</p>}
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        <p className="muted pequeno">Contas sintéticas de demonstração: ver README. Dados exclusivamente sintéticos.</p>
       </section>
     </main>
   );
+}
 
+export default function Home() {
+  const [usuario, setUsuario] = useState(null);
+  const [verificado, setVerificado] = useState(false);
+  const [aba, setAba] = useState("dashboard");
+  const [versao, setVersao] = useState(0);
+  const [aviso, setAviso] = useState("");
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    requisicao("/api/auth/me")
+      .then(dados => setUsuario(dados.usuario))
+      .catch(() => {})
+      .finally(() => setVerificado(true));
+  }, []);
+
+  // Sessão expirada ou ausente (401) → volta ao login com aviso (UC-04, 4a).
+  const tratarErro = useCallback(erroApi => {
+    if (erroApi.status === 401) {
+      setUsuario(null);
+      setAviso(erroApi.message === "Sessão expirada." ? "Sua sessão expirou após 30 minutos sem uso. Entre novamente." : "Entre para continuar.");
+      return;
+    }
+    setErro(erroApi.message);
+  }, []);
+
+  async function sair() {
+    try { await requisicao("/api/auth/logout", { method: "POST" }); } catch { /* sessão já encerrada */ }
+    setUsuario(null);
+    setAviso("");
+    setAba("dashboard");
+  }
+
+  if (!verificado) return null;
+  if (!usuario) return <Login aviso={aviso} aoEntrar={u => { setUsuario(u); setAviso(""); setErro(""); setAba("dashboard"); }} />;
+
+  const abas = ABAS.filter(a => a.perfis.includes(usuario.perfil));
   return (
-    <main>
-      <header style={{display:"flex", justifyContent:"space-between", alignItems:"center"}}>
-        <div><h1>FilaVis</h1><p className="muted">{usuario.nome} · {usuario.perfil}</p></div>
-        <button className="secondary" onClick={sair}>Sair</button>
+    <>
+      <header className="topo">
+        <div className="marca">FilaVis</div>
+        <nav aria-label="Seções">
+          {abas.map(a => (
+            <button key={a.id} className={a.id === aba ? "aba ativa" : "aba"} aria-current={a.id === aba ? "page" : undefined}
+              onClick={() => { setAba(a.id); setErro(""); }}>{a.nome}</button>
+          ))}
+        </nav>
+        <div className="usuario">
+          <span>{usuario.nome}<small>{ROTULO_PERFIL[usuario.perfil]}</small></span>
+          <button className="secundario" onClick={sair}>Sair</button>
+        </div>
       </header>
-      {usuario.perfil === "REGULACAO" && <section className="card">
-        <h2>Importar dados</h2>
-        <form onSubmit={importar}>
-          <input type="file" accept=".csv,text/csv" onChange={e => setArquivo(e.target.files?.[0] || null)} />
-          <button type="submit">Validar e importar CSV</button>
-        </form>
-      </section>}
-      <section className="card">
-        <h2>Indicadores</h2>
-        <button className="secondary" onClick={carregarDashboard}>Atualizar</button>
-        {indicadores.length === 0 ? <p className="muted">Nenhum indicador disponível. Importe um CSV válido.</p> :
-          <table><thead><tr><th>Especialidade</th><th>Unidade</th><th>Fila</th><th>Espera ref. (dias)</th><th>Espera estimada</th><th>Absenteísmo</th><th>Capacidade</th></tr></thead>
-            <tbody>{indicadores.map(item => <tr key={`${item.especialidade}-${item.unidade}-${item.competencia}`}>
-              <td>{item.especialidade}</td><td>{item.unidade}</td><td>{item.filaAtiva}</td>
-              <td>{item.esperaReferencia ?? "não calculável"}</td><td>{item.esperaEstimada ?? "não calculável"}</td><td>{item.absenteismo}%</td><td>{item.capacidade}</td>
-            </tr>)}</tbody></table>}
-      </section>
-      {mensagem && <p className="success">{mensagem}</p>}
-    </main>
+      <main>
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        {aba === "dashboard" && <Dashboard aoErro={tratarErro} versao={versao} />}
+        {aba === "importar" && <Importacao aoErro={tratarErro} aoImportar={() => setVersao(v => v + 1)} />}
+        {aba === "encaixes" && <Encaixes aoErro={tratarErro} versao={versao} />}
+      </main>
+    </>
   );
 }

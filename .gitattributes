@@ -1,0 +1,3 @@
+# Dados de teste com quebra de linha estável em qualquer sistema (o validador aceita CRLF, LF e mistos).
+*.csv text eol=lf
+*.json text eol=lf

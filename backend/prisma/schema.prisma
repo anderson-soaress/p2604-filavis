@@ -57,9 +57,11 @@ model Indicador {
   competencia           String
   filaAtiva             Int
   esperaReferencia      Float?   // null = não calculável (sem fila ativa)
-  esperaHistorica       Float
-  absenteismo            Float
+  esperaHistorica       Float?   // null = sem atendidos no período
+  absenteismo           Float?   // null = sem atendidos nem faltas
   capacidade            Int
+  atendidos             Int      @default(0) // pesos para combinar recortes
+  faltas                Int      @default(0)
   dataReferencia        DateTime
   atualizadoEm          DateTime @updatedAt
   @@unique([especialidade, unidade, competencia])
@@ -74,6 +76,7 @@ model SugestaoEncaixe {
   usuarioId      Int
   criadoEm       DateTime @default(now())
   usuario        Usuario  @relation(fields: [usuarioId], references: [id])
+  @@index([vagaId, decisao])
 }
 
 // Cadastro de referência de disponibilidade (RF007/RN05).

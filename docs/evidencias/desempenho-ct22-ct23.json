@@ -1,0 +1,99 @@
+{
+  "data": "2026-12-01T22:51:34.325Z",
+  "ambiente": {
+    "cpu": "AMD Ryzen 7 5800X3D 8-Core Processor           ",
+    "nucleos": 16,
+    "ramGB": 31.9,
+    "so": "Windows_NT 10.0.26300",
+    "node": "v24.22.0",
+    "banco": "PostgreSQL 16 (container Docker local)"
+  },
+  "totalRegistros": 100000,
+  "CT22": {
+    "meta_s": 15,
+    "segundos": 1.26,
+    "aprovado": true
+  },
+  "importacaoDoDecimoLote": {
+    "acumulado": 100000,
+    "segundos": 1.83
+  },
+  "CT23": {
+    "meta_p95_ms": 2000,
+    "requisicoes": 30,
+    "p50_ms": 5.4,
+    "p95_ms": 10.7,
+    "max_ms": 19.8,
+    "aprovado": true
+  },
+  "CT23_filtrosCondicionais": {
+    "meta_p95_ms": 2000,
+    "requisicoes": 30,
+    "p50_ms": 147.5,
+    "p95_ms": 257.8,
+    "max_ms": 265.4,
+    "aprovado": true
+  },
+  "importacoes": [
+    {
+      "lote": 1,
+      "linhas": 10000,
+      "acumulado": 10000,
+      "segundos": 1.26
+    },
+    {
+      "lote": 2,
+      "linhas": 10000,
+      "acumulado": 20000,
+      "segundos": 1.16
+    },
+    {
+      "lote": 3,
+      "linhas": 10000,
+      "acumulado": 30000,
+      "segundos": 1.19
+    },
+    {
+      "lote": 4,
+      "linhas": 10000,
+      "acumulado": 40000,
+      "segundos": 1.29
+    },
+    {
+      "lote": 5,
+      "linhas": 10000,
+      "acumulado": 50000,
+      "segundos": 1.32
+    },
+    {
+      "lote": 6,
+      "linhas": 10000,
+      "acumulado": 60000,
+      "segundos": 1.46
+    },
+    {
+      "lote": 7,
+      "linhas": 10000,
+      "acumulado": 70000,
+      "segundos": 1.67
+    },
+    {
+      "lote": 8,
+      "linhas": 10000,
+      "acumulado": 80000,
+      "segundos": 1.59
+    },
+    {
+      "lote": 9,
+      "linhas": 10000,
+      "acumulado": 90000,
+      "segundos": 1.69
+    },
+    {
+      "lote": 10,
+      "linhas": 10000,
+      "acumulado": 100000,
+      "segundos": 1.83
+    }
+  ]
+}

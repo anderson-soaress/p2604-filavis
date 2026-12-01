@@ -3,6 +3,7 @@
 
 const CRITERIO = "Mesma especialidade; menor data_solicitacao; desempate pelo menor id_registro.";
 const MENSAGEM_SEM_ENCAIXE = "Não há encaixe possível";
+const LIMITE_CANDIDATAS = 5;
 
 const tempo = valor => new Date(valor).getTime();
 
@@ -13,6 +14,8 @@ function compararIdRegistro(a, b) {
 /**
  * RN07: vaga elegível = registro cancelado, com data_agendada posterior à data
  * de referência e com horário comprovado pelo cadastro de referência.
+ * As rotas passam o instante da consulta como dataReferencia, o que também
+ * exclui vagas que venceram depois da importação (RA-03 / CT25).
  */
 function vagasElegiveis(registros, dataReferencia) {
   return registros
@@ -54,8 +57,15 @@ function sugerirEncaixes(registros, dataReferencia, decisoes = []) {
         .filter(d => d.decisao === "DISPENSADA" && d.vagaId === vaga.idRegistro)
         .map(d => d.registroId);
       const excluidos = new Set([...pacientesEncaixados, ...dispensadas]);
-      const [primeira] = candidatasParaVaga(vaga, registros, excluidos);
-      const base = { vagaId: vaga.idRegistro, especialidade: vaga.especialidade, dataAgendada: vaga.dataAgendada };
+      const ordenadas = candidatasParaVaga(vaga, registros, excluidos);
+      const [primeira] = ordenadas;
+      const base = {
+        vagaId: vaga.idRegistro, especialidade: vaga.especialidade, unidade: vaga.unidade,
+        dataAgendada: vaga.dataAgendada, horarioAgendado: vaga.horarioAgendado ?? null, funcionario: vaga.funcionario ?? null,
+        // RF009.2: lista ordenada exibida com o critério (limitada para a tela).
+        candidatas: ordenadas.slice(0, LIMITE_CANDIDATAS).map(c => ({ registroId: c.idRegistro, dataSolicitacao: c.dataSolicitacao })),
+        totalCandidatas: ordenadas.length
+      };
       return primeira
         ? { ...base, registroId: primeira.idRegistro, criterio: CRITERIO }
         : { ...base, registroId: null, mensagem: MENSAGEM_SEM_ENCAIXE };
