@@ -29,7 +29,9 @@ describe("CalculadoraIndicadores", () => {
     expect(indicador.filaAtiva).toBe(0);
     expect(indicador.esperaReferencia).toBeNull();
     expect(estimarEspera(indicador.esperaReferencia, DATA_REFERENCIA, new Date("2026-11-10T00:00:00Z"))).toBeNull();
+    // P1 RF002: denominador zero → "sem dados" (null), não 0%.
     expect(indicador.absenteismo).toBe(0);
+    expect(indicador.atendidos).toBe(3);
   });
 
   test("CT13 espera estimada em 2026-11-10 = 30,0", () => {
@@ -38,11 +40,12 @@ describe("CalculadoraIndicadores", () => {
     expect(estimarEspera(indicador.esperaReferencia, DATA_REFERENCIA, alvo)).toBeCloseTo(ORACULO.esperaEstimada.valor, CASAS);
   });
 
-  test("sem atendidos nem faltas: absenteísmo 0 e histórica 0", () => {
+  test("sem atendidos nem faltas: absenteísmo e histórica 'sem dados' (null, não 0) — P1 RF002", () => {
     const aguardando = dsA().filter(r => r.status === "aguardando");
     const [indicador] = calcularIndicadores(aguardando, DATA_REFERENCIA);
-    expect(indicador.absenteismo).toBe(0);
-    expect(indicador.esperaHistorica).toBe(0);
+    expect(indicador.absenteismo).toBeNull();
+    expect(indicador.esperaHistorica).toBeNull();
+    expect(indicador).toMatchObject({ atendidos: 0, faltas: 0 });
   });
 
   test("agrupa por especialidade, unidade e competência", () => {

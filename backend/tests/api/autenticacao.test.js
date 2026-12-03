@@ -10,6 +10,8 @@ const ROTAS_PROTEGIDAS = [
   ["get", "/api/auth/me"],
   ["post", "/api/importacoes"],
   ["get", "/api/dashboard"],
+  ["get", "/api/dashboard/filtros"],
+  ["get", "/api/encaixes/historico"],
   ["get", "/api/encaixes"],
   ["post", "/api/encaixes/000107/registrar"],
   ["post", "/api/encaixes/000107/dispensar"]

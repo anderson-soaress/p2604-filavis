@@ -1,42 +1,61 @@
+// Rotas HTTP do FilaVis. Desde o P4 (DT-10) as rotas só fazem a parte HTTP
+// (sessão, perfil, status) e delegam a orquestração aos serviços:
+// servicoAutenticacao, servicoImportacao, servicoDashboard e aplicacaoEncaixe.
 const express = require("express");
 const session = require("express-session");
 const cors = require("cors");
-const bcrypt = require("bcrypt");
 const multer = require("multer");
 const prisma = require("./db");
-const { validarCSV } = require("./services/validadorCSV");
-const { calcularIndicadores, estimarEspera } = require("./services/calculadoraIndicadores");
-const { sugerirEncaixes, MENSAGEM_SEM_ENCAIXE } = require("./services/servicoEncaixe");
-const { paraRegistro } = require("./services/mapeadorRegistro");
-const { exigirAutenticacao, exigirPerfil } = require("./middleware/autenticacao");
+const { exigirAutenticacao, exigirPerfil, agoraDaSessao } = require("./middleware/autenticacao");
+const { autenticar } = require("./services/servicoAutenticacao");
+const { importarLote } = require("./services/servicoImportacao");
+const { consultarDashboard, opcoesDeFiltro, normalizarFiltros, FiltroInvalido } = require("./services/servicoDashboard");
+const { listarSugestoes, decidir, historico } = require("./services/aplicacaoEncaixe");
+const { logger, logRequisicoes } = require("./logger");
+const { obterSegredoSessao } = require("./config/segredoSessao");
+const { criarRelogio } = require("./config/relogio");
 
 const app = express();
-// Relógio injetável: os testes fixam a data de referência (ex.: 2026-10-31 do DS-A).
-app.locals.agora = () => new Date();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+// Relógio injetável: os testes fixam a data de referência (ex.: 2026-10-31 do DS-A)
+// substituindo app.locals.agora; na demonstração, FILAVIS_DATA_REFERENCIA (config/relogio.js).
+app.locals.agora = criarRelogio();
+const LIMITE_ARQUIVO = 5 * 1024 * 1024;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITE_ARQUIVO } });
 
+// Express 4 não encaminha rejeições de funções async ao tratador de erros.
+const assincrona = rota => (req, res, next) => Promise.resolve(rota(req, res, next)).catch(next);
+
+app.use(logRequisicoes);
 app.use(cors({ origin: process.env.FRONTEND_URL || "http://localhost:3000", credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 app.use(session({
   name: "filavis.sid",
-  secret: process.env.SESSION_SECRET || "somente-desenvolvimento",
+  secret: obterSegredoSessao(), // falha ao iniciar em produção sem segredo válido
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: "lax", secure: false, maxAge: 30 * 60 * 1000 }
 }));
 
-app.get("/health", (_req, res) => res.json({ status: "ok", sistema: "FilaVis API" }));
+app.get("/health", (req, res) => res.json({
+  status: "ok",
+  sistema: "FilaVis API",
+  relogioFixo: req.app.locals.agora?.dataReferenciaFixa ?? null
+}));
 
-app.post("/api/auth/login", async (req, res) => {
+// ---------- Autenticação (UC-04) ----------
+app.post("/api/auth/login", assincrona(async (req, res) => {
   const { email, senha } = req.body || {};
   if (!email || !senha) return res.status(400).json({ erro: "Informe email e senha." });
-  const usuario = await prisma.usuario.findUnique({ where: { email } });
-  const senhaCorreta = usuario && await bcrypt.compare(senha, usuario.senhaHash);
-  if (!senhaCorreta) return res.status(401).json({ erro: "Credenciais inválidas." });
-  req.session.usuario = { id: usuario.id, nome: usuario.nome, email: usuario.email, perfil: usuario.perfil };
-  req.session.ultimaAtividade = Date.now();
-  return res.json({ usuario: req.session.usuario });
-});
+  const usuario = await autenticar(prisma, email, senha);
+  if (!usuario) {
+    logger.aviso("login_recusado", {});
+    return res.status(401).json({ erro: "Credenciais inválidas." });
+  }
+  req.session.usuario = usuario;
+  req.session.ultimaAtividade = agoraDaSessao(req);
+  logger.info("login", { usuarioId: usuario.id, perfil: usuario.perfil });
+  return res.json({ usuario });
+}));
 
 app.post("/api/auth/logout", exigirAutenticacao, (req, res) => {
   req.session.destroy(() => res.status(204).end());
@@ -44,105 +63,78 @@ app.post("/api/auth/logout", exigirAutenticacao, (req, res) => {
 
 app.get("/api/auth/me", exigirAutenticacao, (req, res) => res.json({ usuario: req.session.usuario }));
 
-app.post("/api/importacoes", exigirAutenticacao, exigirPerfil("REGULACAO"), upload.single("arquivo"), async (req, res) => {
-  if (!req.file) return res.status(400).json({ erro: "Envie um arquivo CSV no campo arquivo." });
-  const cadastro = await prisma.disponibilidadeProfissional.findMany();
-  const resultado = validarCSV(req.file.buffer.toString("utf8"), { cadastro });
-  if (!resultado.valido) {
-    return res.status(422).json({ mensagem: "Lote rejeitado; nenhum registro foi persistido.", erros: resultado.erros, resumo: resultado.resumo });
-  }
-
-  try {
-    const dataReferencia = req.app.locals.agora();
-    const importacao = await prisma.$transaction(async tx => {
-      const dados = resultado.registros.map(paraRegistro);
-      await tx.registro.createMany({ data: dados });
-      const todos = await tx.registro.findMany();
-      const indicadores = calcularIndicadores(todos, dataReferencia);
-      await tx.indicador.deleteMany();
-      for (const indicador of indicadores) {
-        const campos = { ...indicador, dataReferencia };
-        delete campos.totalRegistros;
-        await tx.indicador.create({ data: campos });
-      }
-      return { quantidade: dados.length, indicadores: indicadores.length };
-    });
-    return res.status(201).json({ mensagem: "Importação aceita.", ...importacao, erros: resultado.erros, resumo: resultado.resumo });
-  } catch (error) {
-    console.error("Falha na importação:", error);
-    return res.status(409).json({ erro: "Falha ao persistir o lote; a transação foi revertida.", detalhe: error.code || "DATABASE_ERROR" });
-  }
-});
-
-app.get("/api/dashboard", exigirAutenticacao, async (req, res) => {
-  const { especialidade, unidade, competencia } = req.query;
-  const filtros = {};
-  if (especialidade) filtros.especialidade = String(especialidade);
-  if (unidade) filtros.unidade = String(unidade);
-  if (competencia) filtros.competencia = String(competencia);
-  const indicadores = await prisma.indicador.findMany({ where: filtros, orderBy: [{ especialidade: "asc" }, { unidade: "asc" }] });
-  const hoje = req.app.locals.agora();
-  res.json({
-    dataReferencia: indicadores[0]?.dataReferencia ?? null,
-    indicadores: indicadores.map(item => ({
-      ...item,
-      esperaEstimada: estimarEspera(item.esperaReferencia, item.dataReferencia, hoje)
-    }))
+// ---------- Importação (UC-01) ----------
+function receberArquivo(req, res, next) {
+  upload.single("arquivo")(req, res, erro => {
+    if (erro?.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({ erro: `Arquivo acima de ${LIMITE_ARQUIVO / 1024 / 1024} MB; divida o lote.` });
+    }
+    if (erro instanceof multer.MulterError) return res.status(400).json({ erro: "Envie um único arquivo CSV no campo arquivo." });
+    return next(erro);
   });
-});
-
-// O servidor é a fonte da verdade da sugestão: ela é recalculada a partir do banco
-// em toda leitura e antes de gravar qualquer decisão (RN07/RN08).
-async function carregarSugestoes(dataReferencia) {
-  const [registros, decisoes] = await Promise.all([
-    prisma.registro.findMany(),
-    prisma.sugestaoEncaixe.findMany({ select: { vagaId: true, registroId: true, decisao: true } })
-  ]);
-  return { registros, decisoes, sugestoes: sugerirEncaixes(registros, dataReferencia, decisoes) };
 }
 
-app.get("/api/encaixes", exigirAutenticacao, exigirPerfil("REGULACAO"), async (req, res) => {
-  const { sugestoes } = await carregarSugestoes(req.app.locals.agora());
-  res.json({ sugestoes });
-});
-
-// :id = id_registro da vaga (registro cancelado). Corpo: { registroId, vagaId? }.
-// Só grava se a dupla vaga/registro for exatamente a sugestão atual; senão 409.
-app.post("/api/encaixes/:id/registrar", exigirAutenticacao, exigirPerfil("REGULACAO"), async (req, res) => {
-  const vagaId = req.params.id;
-  const { registroId } = req.body || {};
-  if (!registroId) return res.status(400).json({ erro: "Informe registroId." });
-  const { sugestoes } = await carregarSugestoes(req.app.locals.agora());
-  const atual = sugestoes.find(s => s.vagaId === vagaId);
-  const corresponde = atual && atual.registroId && atual.registroId === registroId &&
-    (req.body.vagaId === undefined || req.body.vagaId === vagaId);
-  if (!corresponde) {
-    return res.status(409).json({ erro: "A sugestão informada não corresponde à sugestão vigente.", sugestaoAtual: atual || null });
-  }
-  // RNF010: vaga, id_registro, critério, usuário e data/hora (criadoEm).
-  const decisao = await prisma.sugestaoEncaixe.create({
-    data: { vagaId, registroId, criterio: atual.criterio, decisao: "REGISTRADA", usuarioId: req.session.usuario.id }
+app.post("/api/importacoes", exigirAutenticacao, exigirPerfil("REGULACAO"), receberArquivo, assincrona(async (req, res) => {
+  if (!req.file) return res.status(400).json({ erro: "Envie um arquivo CSV no campo arquivo." });
+  const { status, corpo } = await importarLote(prisma, req.file.buffer, {
+    dataReferencia: req.app.locals.agora(),
+    usuario: req.session.usuario
   });
-  res.status(201).json({ ...decisao, observacao: "Decisão registrada; a agenda oficial não foi alterada." });
-});
+  return res.status(status).json(corpo);
+}));
 
-// Dispensa a candidata atual da vaga e devolve a próxima (ou "Não há encaixe possível").
-app.post("/api/encaixes/:id/dispensar", exigirAutenticacao, exigirPerfil("REGULACAO"), async (req, res) => {
-  const vagaId = req.params.id;
-  const { registroId } = req.body || {};
-  if (!registroId) return res.status(400).json({ erro: "Informe registroId." });
-  const dataReferencia = req.app.locals.agora();
-  const { sugestoes } = await carregarSugestoes(dataReferencia);
-  const atual = sugestoes.find(s => s.vagaId === vagaId);
-  if (!atual || atual.registroId !== registroId) {
-    return res.status(409).json({ erro: "A sugestão informada não corresponde à sugestão vigente.", sugestaoAtual: atual || null });
+// ---------- Dashboard (UC-02) ----------
+app.get("/api/dashboard", exigirAutenticacao, assincrona(async (req, res) => {
+  let filtros;
+  try {
+    filtros = normalizarFiltros(req.query);
+  } catch (erro) {
+    if (erro instanceof FiltroInvalido) return res.status(400).json({ erro: erro.message });
+    throw erro;
   }
-  await prisma.sugestaoEncaixe.create({
-    data: { vagaId, registroId, criterio: atual.criterio, decisao: "DISPENSADA", usuarioId: req.session.usuario.id }
+  res.json(await consultarDashboard(prisma, filtros, req.app.locals.agora()));
+}));
+
+app.get("/api/dashboard/filtros", exigirAutenticacao, assincrona(async (_req, res) => {
+  res.json(await opcoesDeFiltro(prisma));
+}));
+
+// ---------- Encaixe (UC-03) ----------
+app.get("/api/encaixes", exigirAutenticacao, exigirPerfil("REGULACAO"), assincrona(async (req, res) => {
+  res.json({ sugestoes: await listarSugestoes(prisma, req.app.locals.agora()) });
+}));
+
+app.get("/api/encaixes/historico", exigirAutenticacao, exigirPerfil("REGULACAO"), assincrona(async (_req, res) => {
+  res.json({ decisoes: await historico(prisma) });
+}));
+
+function rotaDecisao(decisao) {
+  // :id = id_registro da vaga (registro cancelado). Corpo: { registroId, vagaId? }.
+  return assincrona(async (req, res) => {
+    const vagaId = req.params.id;
+    const { registroId } = req.body || {};
+    if (!registroId) return res.status(400).json({ erro: "Informe registroId." });
+    if (req.body.vagaId !== undefined && req.body.vagaId !== vagaId) {
+      return res.status(409).json({ erro: "A sugestão informada não corresponde à sugestão vigente.", sugestaoAtual: null });
+    }
+    const { status, corpo } = await decidir(prisma, {
+      vagaId, registroId: String(registroId), decisao, usuario: req.session.usuario, instante: req.app.locals.agora()
+    });
+    return res.status(status).json(corpo);
   });
-  const { sugestoes: novas } = await carregarSugestoes(dataReferencia);
-  const proxima = novas.find(s => s.vagaId === vagaId) || { vagaId, registroId: null, mensagem: MENSAGEM_SEM_ENCAIXE };
-  res.status(200).json({ decisao: "DISPENSADA", proxima, observacao: "Sugestão dispensada; agenda oficial não foi alterada." });
+}
+
+app.post("/api/encaixes/:id/registrar", exigirAutenticacao, exigirPerfil("REGULACAO"), rotaDecisao("REGISTRADA"));
+app.post("/api/encaixes/:id/dispensar", exigirAutenticacao, exigirPerfil("REGULACAO"), rotaDecisao("DISPENSADA"));
+
+// Deny-by-default para o restante da API (RA-08): rota desconhecida não revela nada.
+app.use("/api", (_req, res) => res.status(404).json({ erro: "Rota não encontrada." }));
+
+// Tratador final: nunca devolve stack trace nem valores ao cliente.
+app.use((erro, _req, res, _next) => {
+  logger.erro("erro_nao_tratado", { tipo: erro?.name, codigo: erro?.code });
+  if (res.headersSent) return;
+  res.status(500).json({ erro: "Erro interno. Tente novamente." });
 });
 
 module.exports = app;

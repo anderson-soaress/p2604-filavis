@@ -5,7 +5,11 @@ module.exports = {
   coverageReporters: ["text", "lcov", "json-summary"],
   coverageThreshold: {
     "./src/services/validadorCSV.js": { lines: 80 },
-    "./src/services/calculadoraIndicadores.js": { lines: 80 }
+    "./src/services/calculadoraIndicadores.js": { lines: 80 },
+    "./src/services/servicoEncaixe.js": { lines: 80 },
+    "./src/services/servicoImportacao.js": { lines: 80 },
+    "./src/services/servicoDashboard.js": { lines: 80 },
+    "./src/services/aplicacaoEncaixe.js": { lines: 80 }
   },
   projects: [
     {

@@ -77,10 +77,7 @@ describe("POST /api/importacoes", () => {
       id_registro: "000101", especialidade: "Cardiologia", unidade: "UBS Centro", data_solicitacao: "2026-10-01",
       status: "aguardando", competencia: "2026-10", vagas_ofertadas_periodo: "40"
     }, loteNovo);
-    const silenciar = jest.spyOn(console, "error").mockImplementation(() => {});
     const resposta = await importar(agente, misto);
-    expect(silenciar).toHaveBeenCalledWith("Falha na importação:", expect.objectContaining({ code: "P2002" }));
-    silenciar.mockRestore();
     expect(resposta.status).toBe(409);
     expect(resposta.body.detalhe).toBe("P2002");
     expect(await contagens()).toEqual(antes);

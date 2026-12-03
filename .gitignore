@@ -7,3 +7,7 @@ coverage/
 dist/
 *.log
 .DS_Store
+
+# Lotes gerados pelo script de desempenho (o gerador é versionado; os CSVs não)
+data/desempenho/
+.env.test

@@ -89,7 +89,10 @@ function validarCSV(conteudo, opcoes = {}) {
   let registros = [];
 
   try {
-    const linhas = parse(conteudo, { bom: true, skip_empty_lines: true, relax_column_count: false, trim: true });
+    // Quebras de linha mistas (CRLF + LF, comuns ao concatenar exportações) são
+    // normalizadas antes do parse; o csv-parse fixaria o delimitador da 1ª linha.
+    const texto = String(conteudo).replace(/\r\n?/g, "\n");
+    const linhas = parse(texto, { bom: true, skip_empty_lines: true, relax_column_count: false, trim: true });
     if (linhas.length < 2) {
       critico(1, "arquivo", "CSV sem registros.");
       return montarResultado(erros, []);
