@@ -26,7 +26,7 @@ function Selecao({ rotulo, valor, opcoes, aoMudar, todos = "Todas" }) {
 
 // RF004.1 (período, especialidade, unidade) e RF004.2 (profissional, sala e horário só
 // quando os dados importados têm essas colunas, CT10).
-function PainelFiltros({ opcoes, filtros, setFiltros, aplicar, limpar }) {
+function PainelFiltros({ opcoes, filtros, setFiltros, aplicar, limpar, erro }) {
   const muda = campo => valor => setFiltros(f => ({ ...f, [campo]: valor }));
   const cond = opcoes?.condicionais || {};
   return (
@@ -47,20 +47,29 @@ function PainelFiltros({ opcoes, filtros, setFiltros, aplicar, limpar }) {
         <button type="submit">Aplicar filtros</button>
         <button type="button" className="secundario" onClick={limpar}>Limpar</button>
       </div>
+      {erro && <p className="erro nota" role="alert">{erro}</p>}
       {opcoes && !cond.profissional && !cond.sala && !cond.horario &&
         <p className="muted nota">Filtros de profissional, sala e horário aparecem quando os dados importados têm essas colunas.</p>}
     </form>
   );
 }
 
-export default function Dashboard({ aoErro, versao }) {
+export default function Dashboard({ aoErro, aoSucesso, versao }) {
   const [opcoes, setOpcoes] = useState(null);
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
   const [dados, setDados] = useState(null);
   const [carregando, setCarregando] = useState(false);
+  // Erros do próprio filtro ficam junto ao formulário, não no banner global.
+  const [erroCompetencia, setErroCompetencia] = useState(false);
+  const [erroFiltro, setErroFiltro] = useState("");
+
+  // As opções são AAAA-MM: a comparação de texto respeita a ordem cronológica.
+  const competenciaInvertida = Boolean(filtros.competenciaDe && filtros.competenciaAte && filtros.competenciaDe > filtros.competenciaAte);
+  useEffect(() => { if (!competenciaInvertida) setErroCompetencia(false); }, [competenciaInvertida]);
 
   const carregar = useCallback(async (aplicados) => {
     setCarregando(true);
+    setErroFiltro("");
     try {
       const [painel, opc] = await Promise.all([
         requisicao(`/api/dashboard${paraQuery(aplicados)}`),
@@ -68,12 +77,23 @@ export default function Dashboard({ aoErro, versao }) {
       ]);
       setDados(painel);
       setOpcoes(opc);
+      setErroCompetencia(false);
+      aoSucesso?.();
     } catch (erro) {
-      aoErro(erro);
+      if (erro.status === 400) setErroFiltro(erro.message); // filtro inválido: inline
+      else aoErro(erro); // 401 (volta ao login), 500 e falhas de rede
     } finally {
       setCarregando(false);
     }
-  }, [aoErro]);
+  }, [aoErro, aoSucesso]);
+
+  function aplicar() {
+    if (competenciaInvertida) {
+      setErroCompetencia(true); // não envia: a API responderia 400
+      return;
+    }
+    carregar(filtros);
+  }
 
   useEffect(() => { carregar(FILTROS_VAZIOS); }, [carregar, versao]);
 
@@ -107,7 +127,8 @@ export default function Dashboard({ aoErro, versao }) {
           </p>
         </div>
         <PainelFiltros opcoes={opcoes} filtros={filtros} setFiltros={setFiltros}
-          aplicar={() => carregar(filtros)}
+          erro={erroCompetencia ? "A competência inicial deve ser anterior ou igual à final." : erroFiltro}
+          aplicar={aplicar}
           limpar={() => { setFiltros(FILTROS_VAZIOS); carregar(FILTROS_VAZIOS); }} />
       </section>
 

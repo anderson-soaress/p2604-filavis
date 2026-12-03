@@ -40,7 +40,7 @@ function CartaoVaga({ vaga, decidir, ocupado }) {
   );
 }
 
-export default function Encaixes({ aoErro, versao }) {
+export default function Encaixes({ aoErro, aoSucesso, versao }) {
   const [sugestoes, setSugestoes] = useState(null);
   const [decisoes, setDecisoes] = useState([]);
   const [mensagem, setMensagem] = useState("");
@@ -51,8 +51,9 @@ export default function Encaixes({ aoErro, versao }) {
       const [lista, hist] = await Promise.all([requisicao("/api/encaixes"), requisicao("/api/encaixes/historico")]);
       setSugestoes(lista.sugestoes);
       setDecisoes(hist.decisoes);
+      aoSucesso?.(); // um erro global de carregamento anterior deixa de valer
     } catch (erro) { aoErro(erro); }
-  }, [aoErro]);
+  }, [aoErro, aoSucesso]);
 
   useEffect(() => { carregar(); }, [carregar, versao]);
 

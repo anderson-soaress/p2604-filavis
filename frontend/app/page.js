@@ -78,6 +78,8 @@ export default function Home() {
     }
     setErro(erroApi.message);
   }, []);
+  // Carregamento bem-sucedido em Dashboard/Encaixes: o erro global anterior some sozinho.
+  const limparErro = useCallback(() => setErro(""), []);
 
   async function sair() {
     try { await requisicao("/api/auth/logout", { method: "POST" }); } catch { /* sessão já encerrada */ }
@@ -107,9 +109,9 @@ export default function Home() {
       </header>
       <main>
         {erro && <p className="erro" role="alert">{erro}</p>}
-        {aba === "dashboard" && <Dashboard aoErro={tratarErro} versao={versao} />}
+        {aba === "dashboard" && <Dashboard aoErro={tratarErro} aoSucesso={limparErro} versao={versao} />}
         {aba === "importar" && <Importacao aoErro={tratarErro} aoImportar={() => setVersao(v => v + 1)} />}
-        {aba === "encaixes" && <Encaixes aoErro={tratarErro} versao={versao} />}
+        {aba === "encaixes" && <Encaixes aoErro={tratarErro} aoSucesso={limparErro} versao={versao} />}
       </main>
     </>
   );
