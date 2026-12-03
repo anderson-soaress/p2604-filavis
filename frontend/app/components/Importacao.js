@@ -24,6 +24,9 @@ function Relatorio({ resultado }) {
           <span className="selo info">{corpo.resumo.informativo} informativos</span>
         </p>
       )}
+      {corpo?.truncado && (
+        <p className="muted">Exibindo os {erros.filter(e => e.gravidade === "critico").length} primeiros de {corpo.resumo.critico} conflitos.</p>
+      )}
       {erros.length > 0 && (
         <div className="tabela-rolagem">
           <table>

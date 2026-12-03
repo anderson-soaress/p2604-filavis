@@ -135,7 +135,7 @@ Status: `aguardando`, `agendado`, `atendido`, `faltou`, `cancelado`.
 | Método e rota | Perfil | Observação |
 |---|---|---|
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | — / qualquer | sessão expira após 30 min sem uso |
-| `POST /api/importacoes` | REGULACAO | multipart `arquivo`; 201, 422 (rejeitado), 409 (id já importado), 413 (> 5 MB) |
+| `POST /api/importacoes` | REGULACAO | multipart `arquivo`; 201, 422 (rejeitado), 409 (`id_registro` já importado: relatório por linha no formato do 422, até 200 itens, com `truncado: true` quando há mais), 413 (> 5 MB) |
 | `GET /api/dashboard` | qualquer | filtros: `especialidade, unidade, competenciaDe, competenciaAte, profissional, sala, horarioDe, horarioAte` |
 | `GET /api/dashboard/filtros` | qualquer | opções e quais filtros condicionais existem nos dados |
 | `GET /api/encaixes` | REGULACAO | vagas elegíveis, sugestão, critério e candidatas |
