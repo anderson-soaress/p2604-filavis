@@ -12,10 +12,13 @@ const { importarLote } = require("./services/servicoImportacao");
 const { consultarDashboard, opcoesDeFiltro, normalizarFiltros, FiltroInvalido } = require("./services/servicoDashboard");
 const { listarSugestoes, decidir, historico } = require("./services/aplicacaoEncaixe");
 const { logger, logRequisicoes } = require("./logger");
+const { obterSegredoSessao } = require("./config/segredoSessao");
+const { criarRelogio } = require("./config/relogio");
 
 const app = express();
-// Relógio injetável: os testes fixam a data de referência (ex.: 2026-10-31 do DS-A).
-app.locals.agora = () => new Date();
+// Relógio injetável: os testes fixam a data de referência (ex.: 2026-10-31 do DS-A)
+// substituindo app.locals.agora; na demonstração, FILAVIS_DATA_REFERENCIA (config/relogio.js).
+app.locals.agora = criarRelogio();
 const LIMITE_ARQUIVO = 5 * 1024 * 1024;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITE_ARQUIVO } });
 
@@ -27,13 +30,17 @@ app.use(cors({ origin: process.env.FRONTEND_URL || "http://localhost:3000", cred
 app.use(express.json({ limit: "100kb" }));
 app.use(session({
   name: "filavis.sid",
-  secret: process.env.SESSION_SECRET || "somente-desenvolvimento",
+  secret: obterSegredoSessao(), // falha ao iniciar em produção sem segredo válido
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: "lax", secure: false, maxAge: 30 * 60 * 1000 }
 }));
 
-app.get("/health", (_req, res) => res.json({ status: "ok", sistema: "FilaVis API" }));
+app.get("/health", (req, res) => res.json({
+  status: "ok",
+  sistema: "FilaVis API",
+  relogioFixo: req.app.locals.agora?.dataReferenciaFixa ?? null
+}));
 
 // ---------- Autenticação (UC-04) ----------
 app.post("/api/auth/login", assincrona(async (req, res) => {

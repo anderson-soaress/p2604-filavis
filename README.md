@@ -26,6 +26,11 @@ Stack: Next.js 15 / React 19 · Express 4 / Node.js 20+ · PostgreSQL 16 / Prism
    ```
 2. Copie `.env.example` para `.env` (raiz), `backend/.env` e `frontend/.env.local` e ajuste
    `DATABASE_URL` e `SESSION_SECRET`.
+   - `SESSION_SECRET` por ambiente: em **produção** (`NODE_ENV=production`) é obrigatório, com no mínimo
+     32 caracteres e diferente dos valores de exemplo; sem isso a API **não sobe** e explica o motivo.
+     Gere com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+     Em **desenvolvimento**, se ausente, a API usa um segredo fixo de desenvolvimento e registra o aviso
+     `session_secret_ausente`. Em **teste** (`NODE_ENV=test`), se ausente, usa um segredo fixo de teste.
 3. Na raiz:
    ```bash
    npm install
@@ -45,20 +50,28 @@ e rode o frontend com `npx next dev -p 3100` dentro de `frontend/`.
 - `regulacao@filavis.local` / `Regula123!` — perfil REGULACAO (também importa e decide encaixes)
 
 ## Roteiro de demonstração
+0. Antes de subir a API, defina `FILAVIS_DATA_REFERENCIA=2026-10-31` no `.env` da **raiz** (o `server.js`
+   carrega o dotenv da raiz). Isso fixa o relógio da aplicação na data dos oráculos `data/ds-a.oraculo.json` e
+   `data/ds-b.oraculo.json`; confira em http://localhost:3001/health (`relogioFixo`) e no log (`relogio_fixo_ativo`).
+   Somente demonstração: com `NODE_ENV=production` a API recusa iniciar se a variável estiver definida.
 1. Entre como Regulação → **Importar CSV** → envie `data/ds-b.csv` (29 registros, 1 aviso: `000404` às 19:00
    fora da faixa do PRF-021). Envie também um CSV com coluna `CPF` para ver a rejeição com relatório.
 2. **Dashboard**: cartões, gargalo destacado (Dermatologia), gráficos de espera atual/estimada/histórica.
    Filtre competência 2026-10 (o gargalo muda para Ortopedia) e unidade UBS Norte (CT14).
 3. **Encaixes**: vagas `000307` (Ortopedia) e `000505` (Dermatologia) com sugestão, critério e candidatas.
-   Dispense e registre; veja a trilha de auditoria. A vaga `000107` (10/11/2026) não aparece: já venceu.
+   Com a data fixa, o DS-B mostra **3 vagas**: `000107` (Cardiologia, 10/11/2026) → `000201`,
+   `000307` (Ortopedia) → `000301` e `000505` (Dermatologia) → `000603`. Dispense e registre; veja a trilha
+   de auditoria. Sem a variável, o relógio é o real: a `000107` já venceu (2 vagas), as esperas atuais ficam
+   maiores que as do oráculo (UBS Norte passa de 50 dias, em vez de 21,5, e cresce a cada dia) e, a partir de janeiro de 2027, as demais
+   vagas do DS-B também vencem.
 4. Saia e entre como Gestor: as abas Importar e Encaixes não aparecem e a API responde 403.
 
 ## Testes e qualidade
 
 | Comando (na raiz) | O que roda | Precisa de banco? |
 |---|---|---|
-| `npm run test:unit` | `backend/tests/unit` — 100 testes | não |
-| `npm run test:api` | `backend/tests/api` — 66 testes (Supertest + PostgreSQL) | sim |
+| `npm run test:unit` | `backend/tests/unit` — 121 testes | não |
+| `npm run test:api` | `backend/tests/api` — 68 testes (Supertest + PostgreSQL) | sim |
 | `npm run test:coverage` | unit + api com cobertura (`backend/coverage/`) | sim |
 | `npm run lint` | ESLint do backend (src, tests, scripts) e do frontend | não |
 | `npm run perf` | ensaio de desempenho CT22/CT23 (fora da CI) | sim, banco `*perf*` |
@@ -131,6 +144,12 @@ Status: `aguardando`, `agendado`, `atendido`, `faltou`, `cancelado`.
 
 ## Limitações conhecidas
 - Sessão em memória e cookie sem `secure`/HTTPS: adequado à demonstração local, não a uso real (DT-11).
+- `FILAVIS_DATA_REFERENCIA` (somente demonstração) fixa o relógio da importação, do dashboard e do encaixe.
+  Com ela, a espera estimada é igual à espera atual (a diferença entre a data de referência e o instante da
+  consulta é zero), então o cenário "espera estimada = referência + dias decorridos" (CT13) só é demonstrável
+  com o relógio real ou nos testes automatizados. O log de requisições continua com a hora real, mas
+  `consultadoEm` do dashboard passa a mostrar a data fixa. A expiração de sessão (30 min) continua usando o
+  relógio real.
 - Reimportar um `id_registro` já gravado é rejeitado (409); o status não evolui por reimportação (DT-09).
 - A lista de colunas sensíveis é fechada (P1 §10.3); nomes fora dela passam (CA-01).
 - O critério de encaixe e a interpretação dos indicadores ainda não foram validados com uma equipe de regulação real (DT-04).
