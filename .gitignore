@@ -11,3 +11,6 @@ dist/
 # Lotes gerados pelo script de desempenho (o gerador é versionado; os CSVs não)
 data/desempenho/
 .env.test
+
+# Guia interno da equipe (não versionado)
+docs/GUIA_DO_CODIGO.md

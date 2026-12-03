@@ -70,8 +70,8 @@ e rode o frontend com `npx next dev -p 3100` dentro de `frontend/`.
 
 | Comando (na raiz) | O que roda | Precisa de banco? |
 |---|---|---|
-| `npm run test:unit` | `backend/tests/unit` — 121 testes | não |
-| `npm run test:api` | `backend/tests/api` — 68 testes (Supertest + PostgreSQL) | sim |
+| `npm run test:unit` | `backend/tests/unit` — 128 testes | não |
+| `npm run test:api` | `backend/tests/api` — 72 testes (Supertest + PostgreSQL) | sim |
 | `npm run test:coverage` | unit + api com cobertura (`backend/coverage/`) | sim |
 | `npm run lint` | ESLint do backend (src, tests, scripts) e do frontend | não |
 | `npm run perf` | ensaio de desempenho CT22/CT23 (fora da CI) | sim, banco `*perf*` |
