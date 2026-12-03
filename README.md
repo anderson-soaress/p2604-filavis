@@ -1,4 +1,4 @@
-# FilaVis — v1.0.0 (produto final, P4)
+# FilaVis — v1.0.1 (produto final, P4)
 
 Dashboard web para gestores municipais de saúde e equipes de regulação identificarem gargalos
 nas filas de consultas e exames especializados. Alinhado ao P1 v1.2, P2 v1.7, P3 e P4.
@@ -76,7 +76,7 @@ e rode o frontend com `npx next dev -p 3100` dentro de `frontend/`.
 | `npm run lint` | ESLint do backend (src, tests, scripts) e do frontend | não |
 | `npm run perf` | ensaio de desempenho CT22/CT23 (fora da CI) | sim, banco `*perf*` |
 
-Cobertura mínima de 80% de linhas por módulo de regra (`backend/jest.config.js`); v1.0.0: 98,97% global.
+Cobertura mínima de 80% de linhas por módulo de regra (`backend/jest.config.js`); v1.0.0: 98,97% global; v1.0.1: 99,13% global (200 testes).
 
 ### Banco de teste
 Os testes de API **apagam** `Registro`, `Indicador` e `SugestaoEncaixe` antes de cada teste e só rodam
