@@ -1,4 +1,4 @@
-const { validarCSV, verificarDisponibilidade, SENSIVEIS } = require("../../src/services/validadorCSV");
+const { validarCSV, verificarDisponibilidade, detectarSeparador, SENSIVEIS } = require("../../src/services/validadorCSV");
 const { CSV_DS_A, CADASTRO, alterar, removerColunas, adicionarColuna, acrescentar } = require("../helpers/dsA");
 
 const validar = (csv, cadastro = CADASTRO) => validarCSV(csv, { cadastro });
@@ -130,6 +130,50 @@ describe("ValidadorCSV — RN11 (datas condicionais)", () => {
     const resultado = validar(alterar("000103", { data_atendimento: "2026-10-32" }));
     expect(temCritico(resultado, "data_atendimento", 4)).toBe(true);
   });
+
+  test("RN11 atendido com data_atendimento anterior à data_solicitacao é crítico", () => {
+    const resultado = validar(alterar("000103", { data_atendimento: "2026-08-31" }));
+    expect(resultado.valido).toBe(false);
+    expect(resultado.erros).toContainEqual(expect.objectContaining({
+      linha: 4, campo: "data_atendimento", gravidade: "critico", mensagem: expect.stringContaining("anterior")
+    }));
+  });
+
+  test("RN11 atendido no mesmo dia da solicitação é aceito", () => {
+    const resultado = validar(alterar("000103", { data_atendimento: "2026-09-01" }));
+    expect(resultado.valido).toBe(true);
+  });
+});
+
+describe("ValidadorCSV — separador (RF001: vírgula ou ponto e vírgula)", () => {
+  const comPontoEVirgula = CSV_DS_A.replace(/,/g, ";");
+
+  test("DS-A com ponto e vírgula é aceito com os mesmos 7 registros", () => {
+    const resultado = validar(comPontoEVirgula);
+    expect(resultado.valido).toBe(true);
+    expect(resultado.registros).toHaveLength(7);
+    expect(resultado.registros).toEqual(validar(CSV_DS_A).registros);
+  });
+
+  test("ponto e vírgula com BOM e CRLF é aceito", () => {
+    const resultado = validar(`﻿${comPontoEVirgula.replace(/\n/g, "\r\n")}`);
+    expect(resultado.valido).toBe(true);
+    expect(resultado.registros).toHaveLength(7);
+  });
+
+  test("ponto e vírgula continua aplicando as regras (CT04 duplicidade)", () => {
+    const duplicado = `${comPontoEVirgula.trim()}\n${comPontoEVirgula.trim().split("\n")[2]}\n`;
+    const resultado = validar(duplicado);
+    expect(resultado.valido).toBe(false);
+    expect(temCritico(resultado, "id_registro", 9)).toBe(true);
+  });
+
+  test("detectarSeparador escolhe o separador mais frequente no cabeçalho, ignorando aspas", () => {
+    expect(detectarSeparador("a,b,c\n1,2,3")).toBe(",");
+    expect(detectarSeparador("a;b;c\n1;2;3")).toBe(";");
+    expect(detectarSeparador("\"x,y\";b;c\n1;2;3")).toBe(";");
+    expect(detectarSeparador("a\n1")).toBe(",");
+  });
 });
 
 describe("ValidadorCSV — competência e campos obrigatórios", () => {
@@ -225,5 +269,16 @@ describe("ValidadorCSV — cadastro de referência (RF007/RN05)", () => {
     expect(resultado.valido).toBe(true);
     expect(doTipo(resultado, "aviso")).toEqual([expect.objectContaining({ campo: "horario_agendado" })]);
     expect(resultado.registros.find(r => r.id_registro === "000107").horarioComprovado).toBe(false);
+  });
+
+  test("horário em formato inválido gera aviso também sem cadastro de referência", () => {
+    const resultado = validarCSV(alterar("000107", { horario_agendado: "25:00" }));
+    expect(resultado.valido).toBe(true);
+    expect(doTipo(resultado, "aviso")).toEqual([expect.objectContaining({ linha: 8, campo: "horario_agendado" })]);
+  });
+
+  test("horário inválido com funcionário fora do cadastro gera um único aviso (de horário)", () => {
+    const resultado = validar(alterar("000107", { funcionario: "PRF-999", horario_agendado: "2pm" }));
+    expect(doTipo(resultado, "aviso")).toEqual([expect.objectContaining({ campo: "horario_agendado" })]);
   });
 });

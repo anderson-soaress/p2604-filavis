@@ -1,4 +1,4 @@
-# FilaVis — v1.0.1 (produto final, P4)
+# FilaVis — v1.0.2 (produto final, P4)
 
 Dashboard web para gestores municipais de saúde e equipes de regulação identificarem gargalos
 nas filas de consultas e exames especializados. Alinhado ao P1 v1.2, P2 v1.7, P3 e P4.
@@ -70,13 +70,13 @@ e rode o frontend com `npx next dev -p 3100` dentro de `frontend/`.
 
 | Comando (na raiz) | O que roda | Precisa de banco? |
 |---|---|---|
-| `npm run test:unit` | `backend/tests/unit` — 128 testes | não |
+| `npm run test:unit` | `backend/tests/unit` — 136 testes | não |
 | `npm run test:api` | `backend/tests/api` — 72 testes (Supertest + PostgreSQL) | sim |
 | `npm run test:coverage` | unit + api com cobertura (`backend/coverage/`) | sim |
 | `npm run lint` | ESLint do backend (src, tests, scripts) e do frontend | não |
 | `npm run perf` | ensaio de desempenho CT22/CT23 (fora da CI) | sim, banco `*perf*` |
 
-Cobertura mínima de 80% de linhas por módulo de regra (`backend/jest.config.js`); v1.0.0: 98,97% global; v1.0.1: 99,13% global (200 testes).
+Cobertura mínima de 80% de linhas por módulo de regra (`backend/jest.config.js`); v1.0.0: 98,97% global; v1.0.1: 99,13% global (200 testes); v1.0.2: 208 testes (136 unitários + 72 de API).
 
 ### Banco de teste
 Os testes de API **apagam** `Registro`, `Indicador` e `SugestaoEncaixe` antes de cada teste e só rodam
@@ -128,7 +128,9 @@ Os nomes dos testes começam com o ID do CT (`npx jest -t CT14` dentro de `backe
 ## CSV mínimo
 Obrigatórias: `id_registro, especialidade, unidade, data_solicitacao, status, competencia, vagas_ofertadas_periodo`
 Condicionais: `data_agendada, data_atendimento` · Opcionais: `funcionario, sala, horario_agendado`
-UTF-8 (com ou sem BOM), separador vírgula, datas AAAA-MM-DD, competência AAAA-MM, até 5 MB.
+UTF-8 (com ou sem BOM), separador vírgula ou ponto e vírgula (detectado pelo cabeçalho), datas AAAA-MM-DD,
+competência AAAA-MM, `horario_agendado` HH:MM (formato inválido gera aviso), até 5 MB.
+Status `atendido` exige `data_atendimento` igual ou posterior a `data_solicitacao` (RN11).
 Status: `aguardando`, `agendado`, `atendido`, `faltou`, `cancelado`.
 
 ## Endpoints

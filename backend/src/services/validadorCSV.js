@@ -40,6 +40,17 @@ function paraMinutos(horario) {
   return h * 60 + m;
 }
 
+/**
+ * RF001: o CSV pode usar vírgula ou ponto e vírgula (exportação padrão do Excel em pt-BR).
+ * O separador é decidido pelo cabeçalho: o que aparecer mais vezes fora de aspas.
+ */
+function detectarSeparador(texto) {
+  const cabecalho = String(texto).replace(/^﻿/, "").split("\n", 1)[0].replace(/"[^"]*"/g, "");
+  const virgulas = (cabecalho.match(/,/g) || []).length;
+  const pontosEVirgula = (cabecalho.match(/;/g) || []).length;
+  return pontosEVirgula > virgulas ? ";" : ",";
+}
+
 // Dia da semana no padrão de Date#getUTCDay: 0 = domingo ... 6 = sábado.
 function diaDaSemana(dataISO) {
   return new Date(`${dataISO}T00:00:00.000Z`).getUTCDay();
@@ -92,7 +103,9 @@ function validarCSV(conteudo, opcoes = {}) {
     // Quebras de linha mistas (CRLF + LF, comuns ao concatenar exportações) são
     // normalizadas antes do parse; o csv-parse fixaria o delimitador da 1ª linha.
     const texto = String(conteudo).replace(/\r\n?/g, "\n");
-    const linhas = parse(texto, { bom: true, skip_empty_lines: true, relax_column_count: false, trim: true });
+    const linhas = parse(texto, {
+      bom: true, skip_empty_lines: true, relax_column_count: false, trim: true, delimiter: detectarSeparador(texto)
+    });
     if (linhas.length < 2) {
       critico(1, "arquivo", "CSV sem registros.");
       return montarResultado(erros, []);
@@ -149,6 +162,11 @@ function validarCSV(conteudo, opcoes = {}) {
         if (item.status === "aguardando" && temAgenda) erro("data_agendada", "Status aguardando não pode ter data_agendada.");
         if (item.status === "atendido" && !temAtendimento) erro("data_atendimento", "Status atendido exige data_atendimento.");
         if (item.status !== "atendido" && temAtendimento) erro("data_atendimento", "Somente status atendido pode ter data_atendimento.");
+        // AAAA-MM-DD válidas comparam corretamente como texto.
+        if (item.status === "atendido" && dataValida(item.data_atendimento) && dataValida(item.data_solicitacao) &&
+          item.data_atendimento < item.data_solicitacao) {
+          erro("data_atendimento", "data_atendimento não pode ser anterior a data_solicitacao.");
+        }
       }
 
       // A oferta é única por especialidade+unidade+competência; vale a primeira ocorrência.
@@ -158,9 +176,16 @@ function validarCSV(conteudo, opcoes = {}) {
         else if (ofertaPorChave.get(chave) !== oferta) erro("vagas_ofertadas_periodo", "Oferta divergente para a mesma especialidade, unidade e competência.");
       }
 
-      // RF007/RN05 — só quando há funcionário, horário e data agendada válida.
+      // §10.2: horario_agendado usa HH:MM. Formato inválido é aviso com ou sem cadastro
+      // (não bloqueia o lote) e impede a comprovação de disponibilidade.
       item.horarioComprovado = false;
-      if (cadastro && item.funcionario && item.horario_agendado && dataValida(item.data_agendada)) {
+      const horarioOk = !item.horario_agendado || horarioValido(item.horario_agendado);
+      if (!horarioOk) {
+        adicionar(numeroLinha, "horario_agendado", GRAVIDADE.AVISO, "Horário deve usar HH:MM; disponibilidade não comprovada.");
+      }
+
+      // RF007/RN05 — só quando há funcionário, horário válido e data agendada válida.
+      if (cadastro && horarioOk && item.funcionario && item.horario_agendado && dataValida(item.data_agendada)) {
         const { comprovado, aviso } = verificarDisponibilidade(item, cadastro);
         item.horarioComprovado = comprovado;
         if (aviso) adicionar(numeroLinha, aviso.campo, GRAVIDADE.AVISO, aviso.mensagem);
@@ -183,6 +208,6 @@ function montarResultado(erros, registros) {
 }
 
 module.exports = {
-  validarCSV, verificarDisponibilidade, dataValida, competenciaValida, horarioValido, normalizar,
+  validarCSV, verificarDisponibilidade, detectarSeparador, dataValida, competenciaValida, horarioValido, normalizar,
   OBRIGATORIAS, CONDICIONAIS, OPCIONAIS, SENSIVEIS, GRAVIDADE
 };

@@ -78,7 +78,7 @@ export default function Importacao({ aoImportar, aoErro }) {
       <p className="muted">
         Esquema mínimo: <code>id_registro, especialidade, unidade, data_solicitacao, status, competencia, vagas_ofertadas_periodo</code>;
         condicionais <code>data_agendada, data_atendimento</code>; opcionais <code>funcionario, sala, horario_agendado</code>.
-        UTF-8, separador vírgula, datas AAAA-MM-DD, até 5 MB. Qualquer erro crítico rejeita o lote inteiro e nada é gravado.
+        UTF-8, separador vírgula ou ponto e vírgula, datas AAAA-MM-DD, até 5 MB. Qualquer erro crítico rejeita o lote inteiro e nada é gravado.
       </p>
       <form onSubmit={enviar} className="form-importacao">
         <input type="file" accept=".csv,text/csv" aria-label="Arquivo CSV" onChange={e => setArquivo(e.target.files?.[0] || null)} />
